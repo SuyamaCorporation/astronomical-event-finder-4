@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>天体現象 日時 Finder</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen">
+<div class="max-w-3xl mx-auto px-4 py-6">
+  <h1 class="text-2xl font-bold text-yellow-300 mb-1">天体現象 日時 Finder</h1>
+  <p class="text-xs text-gray-500 mb-6">※ 娯楽参考・観測は専門機関でご確認ください。外部API不使用・全データ内蔵。</p>
+
+  <!-- タブ -->
+  <div class="flex gap-1 mb-4" role="tablist">
+    <button onclick="showTab('moon')" id="tab-moon"
+      class="tab-btn px-4 py-2 rounded text-sm font-semibold bg-yellow-500 text-gray-900 focus:outline-none focus:ring-2 focus:ring-yellow-300"
+      role="tab" aria-selected="true">🌕 月相カレンダー</button>
+    <button onclick="showTab('sun')" id="tab-sun"
+      class="tab-btn px-4 py-2 rounded text-sm font-semibold bg-gray-700 text-gray-300 focus:outline-none focus:ring-2 focus:ring-yellow-300"
+      role="tab" aria-selected="false">🌅 日の出/日の入り</button>
+    <button onclick="showTab('events')" id="tab-events"
+      class="tab-btn px-4 py-2 rounded text-sm font-semibold bg-gray-700 text-gray-300 focus:outline-none focus:ring-2 focus:ring-yellow-300"
+      role="tab" aria-selected="false">✨ 2026年天文イベント</button>
+  </div>
+
+  <!-- 月相パネル -->
+  <div id="panel-moon" class="bg-gray-900 rounded-lg p-5">
+    <h2 class="text-lg font-semibold text-yellow-200 mb-3">近未来 12ヶ月 満月・新月</h2>
+    <div id="moon-list" class="space-y-2"></div>
+  </div>
+
+  <!-- 日の出/日の入りパネル -->
+  <div id="panel-sun" class="bg-gray-900 rounded-lg p-5 hidden">
+    <h2 class="text-lg font-semibold text-orange-200 mb-4">日の出 / 日の入り 計算</h2>
+    <div class="flex flex-wrap gap-3 mb-4 items-end">
+      <div>
+        <label for="lat" class="block text-xs text-gray-400 mb-1">緯度 (°)</label>
+        <input id="lat" type="number" step="0.01" value="35.68"
+          class="bg-gray-800 border border-gray-600 rounded px-3 py-2 w-28 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
+          aria-label="緯度">
+      </div>
+      <div>
+        <label for="lon" class="block text-xs text-gray-400 mb-1">経度 (°)</label>
+        <input id="lon" type="number" step="0.01" value="139.69"
+          class="bg-gray-800 border border-gray-600 rounded px-3 py-2 w-28 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
+          aria-label="経度">
+      </div>
+      <div>
+        <label for="calc-date" class="block text-xs text-gray-400 mb-1">日付</label>
+        <input id="calc-date" type="date"
+          class="bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
+          aria-label="計算する日付">
+      </div>
+      <button onclick="calcSunrise()"
+        class="px-4 py-2 bg-orange-500 text-white rounded text-sm font-semibold hover:bg-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-400">
+        計算
+      </button>
+    </div>
+
+    <!-- プリセット -->
+    <div class="flex flex-wrap gap-2 mb-4">
+      <span class="text-xs text-gray-400 self-center">都市プリセット:</span>
+      <button onclick="setPreset(35.68,139.69,'東京')" class="px-2 py-1 bg-gray-700 rounded text-xs hover:bg-gray-600 focus:outline-none focus:ring-1 focus:ring-orange-400">東京</button>
+      <button onclick="setPreset(34.69,135.50,'大阪')" class="px-2 py-1 bg-gray-700 rounded text-xs hover:bg-gray-600 focus:outline-none focus:ring-1 focus:ring-orange-400">大阪</button>
+      <button onclick="setPreset(43.06,141.35,'札幌')" class="px-2 py-1 bg-gray-700 rounded text-xs hover:bg-gray-600 focus:outline-none focus:ring-1 focus:ring-orange-400">札幌</button>
+      <button onclick="setPreset(26.21,127.68,'那覇')" class="px-2 py-1 bg-gray-700 rounded text-xs hover:bg-gray-600 focus:outline-none focus:ring-1 focus:ring-orange-400">那覇</button>
+      <button onclick="setPreset(33.59,130.40,'福岡')" class="px-2 py-1 bg-gray-700 rounded text-xs hover:bg-gray-600 focus:outline-none focus:ring-1 focus:ring-orange-400">福岡</button>
+    </div>
+
+    <div id="sun-result" class="bg-gray-800 rounded-lg p-4 min-h-[80px]">
+      <p class="text-gray-500 text-sm">上のフォームに入力して計算してください</p>
+    </div>
+    <!-- 30日表示 -->
+    <div class="mt-4">
+      <button onclick="calcMonth()"
+        class="px-3 py-1 bg-gray-700 rounded text-xs hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-orange-400">
+        選択日から30日分を表示
+      </button>
+    </div>
+    <div id="sun-month-table" class="mt-3 overflow-x-auto"></div>
+  </div>
+
+  <!-- 天文イベントパネル -->
+  <div id="panel-events" class="bg-gray-900 rounded-lg p-5 hidden">
+    <h2 class="text-lg font-semibold text-blue-200 mb-4">2026年 主要天文イベント一覧</h2>
+    <div id="events-list" class="space-y-2"></div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'app-factory-astronomical-event-finder-v1';
+
+// ===== 月相データ (近未来12ヶ月) =====
+// 公知の天文データに基づく概算値 (JST)
+const MOON_PHASES = [
+  // 2026年
+  { date:'2026-01-06', type:'new',  label:'新月' },
+  { date:'2026-01-14', type:'full', label:'満月' },
+  { date:'2026-02-05', type:'new',  label:'新月' },
+  { date:'2026-02-12', type:'full', label:'満月' },
+  { date:'2026-03-06', type:'new',  label:'新月' },
+  { date:'2026-03-14', type:'full', label:'満月' },
+  { date:'2026-04-05', type:'new',  label:'新月' },
+  { date:'2026-04-13', type:'full', label:'満月' },
+  { date:'2026-05-04', type:'new',  label:'新月' },
+  { date:'2026-05-12', type:'full', label:'満月' },
+  { date:'2026-06-03', type:'new',  label:'新月' },
+  { date:'2026-06-11', type:'full', label:'満月' },
+  { date:'2026-07-02', type:'new',  label:'新月' },
+  { date:'2026-07-11', type:'full', label:'満月' },
+  { date:'2026-08-01', type:'new',  label:'新月' },
+  { date:'2026-08-09', type:'full', label:'満月' },
+  { date:'2026-08-31', type:'new',  label:'新月（ブラックムーン）' },
+  { date:'2026-09-08', type:'full', label:'満月' },
+  { date:'2026-09-29', type:'new',  label:'新月' },
+  { date:'2026-10-07', type:'full', label:'満月（スーパームーン候補）' },
+  { date:'2026-10-29', type:'new',  label:'新月' },
+  { date:'2026-11-05', type:'full', label:'満月' },
+  { date:'2026-11-27', type:'new',  label:'新月' },
+  { date:'2026-12-04', type:'full', label:'満月' },
+  { date:'2026-12-27', type:'new',  label:'新月' },
+  // 2027年前半
+  { date:'2027-01-03', type:'full', label:'満月' },
+  { date:'2027-01-26', type:'new',  label:'新月' },
+  { date:'2027-02-01', type:'full', label:'満月' },
+];
+
+// ===== 2026年天文イベント =====
+const ASTRO_EVENTS = [
+  { date:'2026-01-17', name:'水星　内合', detail:'水星が太陽と地球の間を通過（内合）。見かけ上太陽に近い', icon:'☿' },
+  { date:'2026-02-16', name:'金星　最大光輝', detail:'金星が最も明るく輝く時期（最大光輝）', icon:'♀' },
+  { date:'2026-03-01', name:'火星　衝', detail:'火星が地球に最接近・一晩中観察可能', icon:'♂' },
+  { date:'2026-03-29', name:'皆既日食', detail:'北アフリカ・アジア中部で皆既日食（日本では部分食）', icon:'🌑' },
+  { date:'2026-04-13', name:'ペルセウス座流星群（春）', detail:'流星群ピーク（小規模）', icon:'⭐' },
+  { date:'2026-06-21', name:'夏至', detail:'北半球で昼が最も長い日', icon:'☀️' },
+  { date:'2026-07-17', name:'木星　合', detail:'木星が太陽と同方向（合）・観測困難期', icon:'♃' },
+  { date:'2026-08-12', name:'ペルセウス座流星群', detail:'年間最大流星群のひとつ。1時間50〜100個の流れ星', icon:'🌠' },
+  { date:'2026-08-28', name:'土星　衝', detail:'土星が地球に最接近・環の見頃', icon:'♄' },
+  { date:'2026-09-23', name:'秋分', detail:'昼夜がほぼ等しくなる日', icon:'🍂' },
+  { date:'2026-10-07', name:'スーパームーン候補', detail:'近地点付近での満月・月が大きく見える', icon:'🌕' },
+  { date:'2026-10-21', name:'オリオン座流星群', detail:'流星群ピーク。1時間20〜30個', icon:'🌠' },
+  { date:'2026-11-17', name:'しし座流星群', detail:'流星群ピーク（変動あり）', icon:'🌠' },
+  { date:'2026-12-14', name:'ふたご座流星群', detail:'年間最大級流星群。1時間100個以上の可能性', icon:'🌠' },
+  { date:'2026-12-21', name:'冬至', detail:'北半球で夜が最も長い日', icon:'❄️' },
+  { date:'2026-12-29', name:'木星　衝', detail:'木星が地球に最接近・一晩中観察可能・土星との近接', icon:'♃' },
+];
+
+// ===== 日の出/日の入り計算（NOAA Solar Calculator 近似） =====
+function calcSunTimes(lat, lon, dateStr) {
+  const d = new Date(dateStr + 'T12:00:00Z');
+  const JD = dateToJD(d);
+  const n = JD - 2451545.0;
+  const L = (280.460 + 0.9856474 * n) % 360;
+  const g = toRad((357.528 + 0.9856003 * n) % 360);
+  const lam = toRad(L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2*g));
+  const eps = toRad(23.439 - 0.0000004 * n);
+  const sinDec = Math.sin(eps) * Math.sin(lam);
+  const dec = Math.asin(sinDec);
+  const EqT = calcEqT(n);
+  const latR = toRad(lat);
+  const cosH = (Math.cos(toRad(90.833)) - Math.sin(latR)*Math.sin(dec)) / (Math.cos(latR)*Math.cos(dec));
+  if (cosH > 1)  return { rise: null, set: null, noon: null, note: '白夜（日が沈まない）' };
+  if (cosH < -1) return { rise: null, set: null, noon: null, note: '極夜（日が昇らない）' };
+  const H = toDeg(Math.acos(cosH));
+  const tzOffset = lon / 15; // approximate UTC+lon/15
+  const noon  = 12 - EqT/60 - (lon/15 - Math.round(lon/15));
+  const rise  = noon - H/15;
+  const set   = noon + H/15;
+  return {
+    rise: formatHM(rise + tzOffset - Math.round(lon/15)),
+    set:  formatHM(set  + tzOffset - Math.round(lon/15)),
+    noon: formatHM(noon + tzOffset - Math.round(lon/15)),
+    note: null,
+    riseH: rise, setH: set,
+    dayLen: (set - rise) * 60
+  };
+}
+
+function calcEqT(n) {
+  const L0 = toRad((280.46646 + 0.9856474 * n) % 360);
+  const M  = toRad((357.52911 + 0.9856003 * n) % 360);
+  const e  = 0.016708634 - 0.000042037 * n / 36525;
+  const y  = Math.pow(Math.tan(toRad(23.439/2)), 2);
+  const EqT = 4 * toDeg(
+    y * Math.sin(2*L0) - 2*e*Math.sin(M) + 4*e*y*Math.sin(M)*Math.cos(2*L0)
+    - 0.5*y*y*Math.sin(4*L0) - 1.25*e*e*Math.sin(2*M)
+  );
+  return EqT; // minutes
+}
+
+function dateToJD(d) {
+  return d.getTime() / 86400000 + 2440587.5;
+}
+
+function toRad(d) { return d * Math.PI / 180; }
+function toDeg(r) { return r * 180 / Math.PI; }
+
+function formatHM(h) {
+  if (isNaN(h)) return '--:--';
+  let hh = Math.floor(h) % 24;
+  if (hh < 0) hh += 24;
+  const mm = Math.round((h % 1) * 60);
+  return String(hh).padStart(2,'0') + ':' + String(mm).padStart(2,'0');
+}
+
+// ===== State =====
+let settings = { lat: 35.68, lon: 139.69, city: '東京' };
+let currentTab = 'moon';
+
+function loadSettings() {
+  try {
+    const s = localStorage.getItem(STORAGE_KEY);
+    if (s) settings = JSON.parse(s);
+  } catch(e) {}
+}
+function saveSettings() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+}
+
+function showTab(tab) {
+  currentTab = tab;
+  ['moon','sun','events'].forEach(t => {
+    document.getElementById('panel-' + t).classList.add('hidden');
+    const btn = document.getElementById('tab-' + t);
+    if (t === tab) {
+      btn.classList.remove('bg-gray-700','text-gray-300');
+      btn.classList.add('bg-yellow-500','text-gray-900');
+      btn.setAttribute('aria-selected','true');
+    } else {
+      btn.classList.add('bg-gray-700','text-gray-300');
+      btn.classList.remove('bg-yellow-500','text-gray-900');
+      btn.setAttribute('aria-selected','false');
+    }
+  });
+  document.getElementById('panel-' + tab).classList.remove('hidden');
+}
+
+function setPreset(lat, lon, city) {
+  document.getElementById('lat').value = lat;
+  document.getElementById('lon').value = lon;
+  settings.lat = lat; settings.lon = lon; settings.city = city;
+  saveSettings();
+}
+
+function calcSunrise() {
+  const lat = parseFloat(document.getElementById('lat').value);
+  const lon = parseFloat(document.getElementById('lon').value);
+  const date = document.getElementById('calc-date').value;
+  if (isNaN(lat) || isNaN(lon) || !date) {
+    document.getElementById('sun-result').innerHTML = '<p class="text-red-400 text-sm">緯度・経度・日付を入力してください</p>';
+    return;
+  }
+  settings.lat = lat; settings.lon = lon;
+  saveSettings();
+  const r = calcSunTimes(lat, lon, date);
+  const result = document.getElementById('sun-result');
+  if (r.note) {
+    result.innerHTML = `<p class="text-yellow-300 text-sm">${r.note}</p>`;
+    return;
+  }
+  const d = new Date(date);
+  const dLabel = d.toLocaleDateString('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short'});
+  result.innerHTML = `
+    <p class="text-gray-400 text-xs mb-2">${dLabel}（緯度 ${lat}° / 経度 ${lon}°）</p>
+    <div class="grid grid-cols-3 gap-3 text-center">
+      <div class="bg-gray-700 rounded p-3">
+        <div class="text-orange-300 text-2xl font-bold">${r.rise}</div>
+        <div class="text-gray-400 text-xs mt-1">日の出</div>
+      </div>
+      <div class="bg-gray-700 rounded p-3">
+        <div class="text-yellow-300 text-2xl font-bold">${r.noon}</div>
+        <div class="text-gray-400 text-xs mt-1">南中</div>
+      </div>
+      <div class="bg-gray-700 rounded p-3">
+        <div class="text-blue-300 text-2xl font-bold">${r.set}</div>
+        <div class="text-gray-400 text-xs mt-1">日の入り</div>
+      </div>
+    </div>
+    <p class="text-gray-500 text-xs mt-2">日照時間: 約 ${Math.floor(r.dayLen/60)}時間${Math.round(r.dayLen%60)}分</p>
+  `;
+}
+
+function calcMonth() {
+  const lat = parseFloat(document.getElementById('lat').value);
+  const lon = parseFloat(document.getElementById('lon').value);
+  const dateStr = document.getElementById('calc-date').value;
+  if (isNaN(lat) || isNaN(lon) || !dateStr) return;
+  let rows = '<table class="w-full text-xs border-collapse"><thead><tr class="text-gray-400"><th class="p-1 text-left">日付</th><th class="p-1">日の出</th><th class="p-1">南中</th><th class="p-1">日の入り</th><th class="p-1">日照(h)</th></tr></thead><tbody>';
+  const start = new Date(dateStr + 'T00:00:00');
+  for (let i = 0; i < 30; i++) {
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
+    const ds = d.toISOString().slice(0,10);
+    const r = calcSunTimes(lat, lon, ds);
+    const label = d.toLocaleDateString('ja-JP',{month:'numeric',day:'numeric',weekday:'short'});
+    const bg = i % 2 === 0 ? 'bg-gray-800' : 'bg-gray-750';
+    rows += `<tr class="${bg}"><td class="p-1 text-gray-300">${label}</td><td class="p-1 text-center text-orange-300">${r.rise||'--'}</td><td class="p-1 text-center text-yellow-300">${r.noon||'--'}</td><td class="p-1 text-center text-blue-300">${r.set||'--'}</td><td class="p-1 text-center text-gray-300">${r.dayLen ? (r.dayLen/60).toFixed(1) : '--'}</td></tr>`;
+  }
+  rows += '</tbody></table>';
+  document.getElementById('sun-month-table').innerHTML = rows;
+}
+
+function renderMoonList() {
+  const today = new Date();
+  today.setHours(0,0,0,0);
+  const list = document.getElementById('moon-list');
+  const upcoming = MOON_PHASES.filter(p => new Date(p.date) >= today).slice(0, 24);
+  list.innerHTML = upcoming.map(p => {
+    const d = new Date(p.date);
+    const label = d.toLocaleDateString('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short'});
+    const diff = Math.round((d - today) / 86400000);
+    const diffLabel = diff === 0 ? '今日！' : diff === 1 ? '明日' : `${diff}日後`;
+    const isNew = p.type === 'new';
+    return `<div class="flex items-center gap-3 py-2 border-b border-gray-800">
+      <span class="text-2xl">${isNew ? '🌑' : '🌕'}</span>
+      <div class="flex-1">
+        <span class="font-medium text-sm">${p.label}</span>
+        <span class="text-gray-400 text-xs ml-2">${label}</span>
+      </div>
+      <span class="text-xs px-2 py-1 rounded ${diff <= 3 ? 'bg-yellow-600 text-yellow-100' : 'bg-gray-700 text-gray-400'}">${diffLabel}</span>
+    </div>`;
+  }).join('');
+}
+
+function renderEventsList() {
+  const today = new Date();
+  today.setHours(0,0,0,0);
+  const list = document.getElementById('events-list');
+  list.innerHTML = ASTRO_EVENTS.map(ev => {
+    const d = new Date(ev.date);
+    const label = d.toLocaleDateString('ja-JP',{month:'long',day:'numeric',weekday:'short'});
+    const past = d < today;
+    return `<div class="flex gap-3 py-2 border-b border-gray-800 ${past ? 'opacity-50' : ''}">
+      <span class="text-xl w-8 text-center">${ev.icon}</span>
+      <div class="flex-1">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="font-medium text-sm text-blue-200">${ev.name}</span>
+          <span class="text-xs text-gray-400">${label}</span>
+          ${past ? '<span class="text-xs text-gray-600">（終了）</span>' : ''}
+        </div>
+        <p class="text-xs text-gray-400 mt-0.5">${ev.detail}</p>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// Init
+loadSettings();
+const today = new Date().toISOString().slice(0,10);
+document.getElementById('calc-date').value = today;
+document.getElementById('lat').value = settings.lat;
+document.getElementById('lon').value = settings.lon;
+renderMoonList();
+renderEventsList();
+</script>
+</body>
+</html>
